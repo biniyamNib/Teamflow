@@ -1,0 +1,18 @@
+export const API_ENDPOINTS = {
+  health: {
+    check: "/health",
+  },
+  auth: {
+    register: "/auth/register",
+    login: "/auth/login",
+    logout: "/auth/logout",
+    refresh: "/auth/refresh",
+    me: "/auth/me",
+  },
+  workspaces: {
+    list: "/workspaces",
+    create: "/workspaces",
+    detail: (workspaceId: string) =>
+      `/workspaces/${encodeURIComponent(workspaceId)}`,
+  },
+} as const;

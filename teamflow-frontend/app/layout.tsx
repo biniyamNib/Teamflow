@@ -3,6 +3,7 @@ import { Outfit } from "next/font/google";
 import "./globals.css";
 import cn from "@/lib/utils";
 import AuthProvider from "@/features/auth/providers/auth-provider";
+import QueryProvider from "@/providers/query-provider";
 
 const outfit = Outfit({
   variable: "--font-outfit",
@@ -10,23 +11,21 @@ const outfit = Outfit({
 });
 
 export const metadata: Metadata = {
-  title: { 
+  title: {
     default: "Team Flow",
-    template: "%s | Team Flow" 
+    template: "%s | Team Flow",
   },
-  description: "A modern SaaS application for managing projects, tasks, team members, deadlines, and productivity.",
+  description:
+    "A modern SaaS application for managing projects, tasks, team members, deadlines, and productivity.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      className={cn('h-full', 'antialiased', outfit.variable )}
-    >
+    <html lang="en" className={cn("h-full", "antialiased", outfit.variable)}>
       <body className="min-h-full flex flex-col">
-        <AuthProvider>
-          {children}
-        </AuthProvider>
+        <QueryProvider>
+          <AuthProvider>{children}</AuthProvider>
+        </QueryProvider>
       </body>
     </html>
   );

@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.109.0",
     "axios": "^1.23.0",
     "button": "^1.1.1",
     "class-variance-authority": "^0.7.1",

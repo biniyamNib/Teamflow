@@ -239,6 +239,9 @@ func (r *AuthRepository) FindWorkspaceForMember(ctx context.Context, workspaceID
 		INNER JOIN workspace_members wm ON wm.workspace_id = w.id
 		WHERE w.id = $1 AND wm.user_id = $2
 	`, workspaceID, userID).Scan(&workspace.ID, &workspace.Name, &workspace.Description, &workspace.Role, &workspace.CreatedAt)
+	// if err != nil {
+	// 	fmt.Printf("FindWorkspaceMember error: %v\n", err)
+	// }
 	if errors.Is(err, pgx.ErrNoRows) {
 		return models.Workspace{}, ErrNotFound
 	}

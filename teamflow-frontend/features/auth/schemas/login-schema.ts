@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-// const emptyStringFallback = (value: unknown) => value ?? "";
 
 export const loginSchema = z.object({
   email: z

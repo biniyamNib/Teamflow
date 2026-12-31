@@ -1,10 +1,12 @@
-'use client'
+"use client";
 
 import Skeleton from "@/components/ui/skeleton";
 import useWorkspaces from "../hooks/use-workspaces";
 import WorkspaceCard from "./workspace-card";
 import { Button } from "@/components/ui/button";
 import { RefreshCw } from "lucide-react";
+import CreateWorkspaceDialog from "./create-workspace-dialog";
+import { useState } from "react";
 
 const WorkspaceList = () => {
   const {
@@ -17,9 +19,11 @@ const WorkspaceList = () => {
     refetch,
   } = useWorkspaces();
 
+  const [open, setOpen] = useState(false);
+
   return (
     <section className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-semibold text-slate-900">
             Your Workspaces
@@ -29,12 +33,18 @@ const WorkspaceList = () => {
           </p>
         </div>
 
-        {isFetching && !isPending && (
-          <div className="flex items-center gap-2 text-sm text-slate-400">
-            <RefreshCw size={14} className="animate-spin" />
-            Refreshing...
-          </div>
-        )}
+        <div className="flex items-center gap-4">
+          {isFetching && !isPending && (
+            <div className="flex items-center gap-2 text-sm text-slate-400">
+              <RefreshCw size={14} className="animate-spin" />
+              Refreshing...
+            </div>
+          )}
+
+          <Button className="cursor-pointer" onClick={() => setOpen(true)}>
+            Create Workspace
+          </Button>
+        </div>
       </div>
 
       {isPending && (
@@ -86,6 +96,8 @@ const WorkspaceList = () => {
           ))}
         </div>
       )}
+
+      <CreateWorkspaceDialog open={open} onOpenChange={setOpen} />
     </section>
   );
 };

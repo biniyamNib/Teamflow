@@ -14,5 +14,9 @@ export const API_ENDPOINTS = {
     create: "/workspaces",
     detail: (workspaceId: string) =>
       `/workspaces/${encodeURIComponent(workspaceId)}`,
+    update: (workspaceId: string) =>
+      `/workspaces/${encodeURIComponent(workspaceId)}`,
+    delete: (workspaceId: string) =>
+      `/workspaces/${encodeURIComponent(workspaceId)}`,
   },
 } as const;

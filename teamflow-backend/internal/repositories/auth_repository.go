@@ -247,3 +247,61 @@ func (r *AuthRepository) FindWorkspaceForMember(ctx context.Context, workspaceID
 	}
 	return workspace, err
 }
+
+func (r *AuthRepository) UpdateWorkspace(
+    ctx context.Context,
+    workspaceID, userID, name, description string,
+) (models.Workspace, error) {
+    var workspace models.Workspace
+
+    err := r.DB.QueryRow(ctx, `
+        UPDATE workspaces w
+        SET
+            name = $3,
+            description = $4,
+            updated_at = NOW()
+        FROM workspace_members wm
+        WHERE w.id = $1
+          AND wm.workspace_id = w.id
+          AND wm.user_id = $2
+          AND wm.role IN ('owner', 'admin')
+        RETURNING w.id, w.name, w.description, wm.role, w.created_at
+    `, workspaceID, userID, name, description).Scan(
+        &workspace.ID,
+        &workspace.Name,
+        &workspace.Description,
+        &workspace.Role,
+        &workspace.CreatedAt,
+    )
+
+    if errors.Is(err, pgx.ErrNoRows) {
+        return models.Workspace{}, ErrNotFound
+    }
+
+    if err != nil {
+        return models.Workspace{}, err
+    }
+
+    return workspace, nil
+}
+
+func (r *AuthRepository) DeleteWorkspace(
+    ctx context.Context,
+    workspaceID, userID string,
+) error {
+    result, err := r.DB.Exec(ctx, `
+        DELETE FROM workspaces
+        WHERE id = $1 AND owner_id = $2
+    `, workspaceID, userID)
+
+    if err != nil {
+        return err
+    }
+
+    if result.RowsAffected() == 0 {
+        return ErrNotFound
+    }
+
+    return nil
+}
+

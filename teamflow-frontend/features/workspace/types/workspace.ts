@@ -20,6 +20,10 @@ export type CreateWorkspacePayload = {
     description: string;
 }
 
+export type UpdateWorkspacePayload = {
+    name: string;
+    description: string;
+}
 
 export type WorkspaceResponse = {
     success: boolean;

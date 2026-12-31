@@ -36,4 +36,9 @@ func Register(router *gin.Engine, db *pgxpool.Pool, cfg config.Config) {
 	workspaces.GET("", workspaceHandler.List)
 	workspaces.POST("", workspaceHandler.Create)
 	workspaces.GET("/:workspaceID", workspaceHandler.Get)
+	workspaces.GET("", workspaceHandler.List)
+	workspaces.POST("", workspaceHandler.Create)
+	workspaces.GET("/:workspaceID", workspaceHandler.Get)
+	workspaces.PUT("/:workspaceID", workspaceHandler.Update)
+	workspaces.DELETE("/:workspaceID", workspaceHandler.Delete)
 }

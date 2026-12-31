@@ -19,6 +19,10 @@ var (
 	ErrInvalidInput       = errors.New("invalid input")
 )
 
+var ErrWorkspaceNameTaken = errors.New(
+    "a workspace with this name already exists",
+)
+
 type AuthService struct {
 	repo   *repositories.AuthRepository
 	tokens *TokenService
@@ -142,13 +146,31 @@ func (s *AuthService) ListWorkspaces(ctx context.Context, userID string) ([]mode
 	return s.repo.ListWorkspaces(ctx, userID)
 }
 
-func (s *AuthService) CreateWorkspace(ctx context.Context, userID, name, description string) (models.Workspace, error) {
-	name = strings.TrimSpace(name)
-	description = strings.TrimSpace(description)
-	if len(name) < 2 || len(name) > 100 || len(description) > 500 {
-		return models.Workspace{}, ErrInvalidInput
-	}
-	return s.repo.CreateWorkspace(ctx, userID, name, description)
+func (s *AuthService) CreateWorkspace(
+    ctx context.Context,
+    userID, name, description string,
+) (models.Workspace, error) {
+    name = strings.TrimSpace(name)
+    description = strings.TrimSpace(description)
+
+    if len(name) < 2 || len(name) > 100 || len(description) > 500 {
+        return models.Workspace{}, ErrInvalidInput
+    }
+
+    workspace, err := s.repo.CreateWorkspace(ctx, userID, name, description)
+    if err != nil {
+        var pgErr *pgconn.PgError
+
+        if errors.As(err, &pgErr) &&
+            pgErr.Code == "23505" &&
+            pgErr.ConstraintName == "unique_workspace_name_per_owner" {
+            return models.Workspace{}, ErrWorkspaceNameTaken
+        }
+
+        return models.Workspace{}, err
+    }
+
+    return workspace, nil
 }
 
 func (s *AuthService) GetWorkspace(ctx context.Context, workspaceID, userID string) (models.Workspace, error) {
@@ -173,3 +195,45 @@ func (s *AuthService) issueTokens(ctx context.Context, user models.User, workspa
 		RefreshToken: refresh, RefreshExpiresAt: expires,
 	}, nil
 }
+
+func (s *AuthService) UpdateWorkspace(
+    ctx context.Context,
+    workspaceID, userID, name, description string,
+) (models.Workspace, error) {
+    name = strings.TrimSpace(name)
+    description = strings.TrimSpace(description)
+
+    if len(name) < 2 || len(name) > 100 || len(description) > 500 {
+        return models.Workspace{}, ErrInvalidInput
+    }
+
+    workspace, err := s.repo.UpdateWorkspace(
+        ctx,
+        workspaceID,
+        userID,
+        name,
+        description,
+    )
+
+    if err != nil {
+        var pgErr *pgconn.PgError
+
+        if errors.As(err, &pgErr) &&
+            pgErr.Code == "23505" &&
+            pgErr.ConstraintName == "unique_workspace_name_per_owner" {
+            return models.Workspace{}, ErrWorkspaceNameTaken
+        }
+
+        return models.Workspace{}, err
+    }
+
+    return workspace, nil
+}
+
+func (s *AuthService) DeleteWorkspace(
+    ctx context.Context,
+    workspaceID, userID string,
+) error {
+    return s.repo.DeleteWorkspace(ctx, workspaceID, userID)
+}
+

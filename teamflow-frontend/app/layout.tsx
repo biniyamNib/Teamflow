@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Outfit } from "next/font/google";
 import "./globals.css";
 import cn from "@/lib/utils";
+import { Toaster } from "sonner";
 import AuthProvider from "@/features/auth/providers/auth-provider";
 import QueryProvider from "@/providers/query-provider";
 
@@ -24,7 +25,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={cn("h-full", "antialiased", outfit.variable)}>
       <body className="min-h-full flex flex-col">
         <QueryProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            {children}
+            <Toaster position="top-right" richColors /> 
+          </AuthProvider>
         </QueryProvider>
       </body>
     </html>

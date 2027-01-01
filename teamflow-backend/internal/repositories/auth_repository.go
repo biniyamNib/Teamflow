@@ -301,7 +301,6 @@ func (r *AuthRepository) DeleteWorkspace(
     if result.RowsAffected() == 0 {
         return ErrNotFound
     }
-
     return nil
 }
 

@@ -3,7 +3,6 @@ import { getTaskProgress } from "../utils/task-progress";
 
 const TaskProgress = () => {
   const taskProgress = getTaskProgress(tasks);
-  console.log(getTaskProgress([]))
   return (
     <section className="rounded-xl border border-gray-200 bg-white p-5">
       <h2 className="font-semibold text-gray-900">Task Progress</h2>

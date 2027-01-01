@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"log"
 	"regexp"
 	"strings"
 	"time"
@@ -21,11 +22,22 @@ var uuidPattern = regexp.MustCompile(
 )
 
 type ProjectService struct {
-	repo *repositories.ProjectRepository
+	repo            *repositories.ProjectRepository
+	activityService *ActivityService
 }
 
-func NewProjectService(repo *repositories.ProjectRepository) *ProjectService {
-	return &ProjectService{repo: repo}
+// func NewProjectService(repo *repositories.ProjectRepository) *ProjectService {
+// 	return &ProjectService{repo: repo}
+// }
+
+func NewProjectService(
+	repo *repositories.ProjectRepository,
+	activityService *ActivityService,
+) *ProjectService {
+	return &ProjectService{
+		repo:            repo,
+		activityService: activityService,
+	}
 }
 
 type ProjectInput struct {
@@ -85,7 +97,27 @@ func (s *ProjectService) Create(
 		return models.Project{}, ErrProjectForbidden
 	}
 
-	return s.repo.Create(ctx, userID, workspaceID, project)
+	// return s.repo.Create(ctx, userID, workspaceID, project)
+
+	created, err := s.repo.Create(ctx, userID, workspaceID, project)
+	if err != nil {
+		return models.Project{}, err
+	}
+
+	userIDPtr := &userID
+	projectIDPtr := &created.ID
+
+	if err := s.activityService.Record(ctx, repositories.CreateActivityInput{
+		WorkspaceID: workspaceID,
+		UserID:      userIDPtr,
+		ProjectID:   projectIDPtr,
+		Action:      "project_created",
+		Target:      created.Name,
+	}); err != nil {
+		log.Printf("failed to record project creation activity: %v", err)
+	}
+
+	return created, nil
 }
 
 func (s *ProjectService) Update(
@@ -113,7 +145,28 @@ func (s *ProjectService) Update(
 		return models.Project{}, ErrProjectForbidden
 	}
 
-	return s.repo.Update(ctx, userID, workspaceID, projectID, project)
+	// return s.repo.Update(ctx, userID, workspaceID, projectID, project)
+
+	updated, err := s.repo.Update(ctx, userID, workspaceID, projectID, project)
+	if err != nil {
+		return models.Project{}, err
+	}
+
+	userIDPtr := &userID
+	projectIDPtr := &updated.ID
+
+	if err := s.activityService.Record(ctx, repositories.CreateActivityInput{
+		WorkspaceID: workspaceID,
+		UserID:      userIDPtr,
+		ProjectID:   projectIDPtr,
+		Action:      "project_updated",
+		Target:      updated.Name,
+	}); err != nil {
+		log.Printf("failed to record project update activity: %v", err)
+	}
+
+	return updated, nil
+
 }
 
 func (s *ProjectService) Delete(
@@ -135,7 +188,32 @@ func (s *ProjectService) Delete(
 		return ErrProjectForbidden
 	}
 
-	return s.repo.Delete(ctx, userID, workspaceID, projectID)
+	// Retrieve project information before deletion.
+	project, err := s.repo.Get(ctx, userID, workspaceID, projectID)
+	if err != nil {
+		return err
+	}
+
+	// Delete the project.
+	if err := s.repo.Delete(ctx, userID, workspaceID, projectID); err != nil {
+		return err
+	}
+
+	// Record deletion activity.
+	userIDPtr := &userID
+	projectIDPtr := &project.ID
+
+	if err := s.activityService.Record(ctx, repositories.CreateActivityInput{
+		WorkspaceID: workspaceID,
+		UserID:      userIDPtr,
+		ProjectID:   projectIDPtr,
+		Action:      "project_deleted",
+		Target:      project.Name,
+	}); err != nil {
+		log.Printf("failed to record project deletion activity: %v", err)
+	}
+
+	return nil
 }
 
 func validateProjectInput(input ProjectInput) (models.Project, error) {

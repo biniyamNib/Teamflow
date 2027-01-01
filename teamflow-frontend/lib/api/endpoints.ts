@@ -1,3 +1,4 @@
+
 export const API_ENDPOINTS = {
   health: {
     check: "/health",
@@ -18,5 +19,7 @@ export const API_ENDPOINTS = {
       `/workspaces/${encodeURIComponent(workspaceId)}`,
     delete: (workspaceId: string) =>
       `/workspaces/${encodeURIComponent(workspaceId)}`,
+    activities: (workspaceId: string) => 
+      `/workspace/${encodeURIComponent(workspaceId)}/activities`
   },
 } as const;

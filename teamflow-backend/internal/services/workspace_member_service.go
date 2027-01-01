@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"log"
 	"net/mail"
 	"strings"
 
@@ -16,13 +17,18 @@ var (
 )
 
 type WorkspaceMemberService struct {
-	repo *repositories.WorkspaceMemberRepository
+	repo            *repositories.WorkspaceMemberRepository
+	activityService *ActivityService
 }
 
 func NewWorkspaceMemberService(
 	repo *repositories.WorkspaceMemberRepository,
+	activityService *ActivityService,
 ) *WorkspaceMemberService {
-	return &WorkspaceMemberService{repo: repo}
+	return &WorkspaceMemberService{
+		repo:            repo,
+		activityService: activityService,
+	}
 }
 
 type AddMemberInput struct {
@@ -95,12 +101,24 @@ func (s *WorkspaceMemberService) Add(
 		return models.WorkspaceMember{}, repositories.ErrAlreadyMember
 	}
 
-	err = s.repo.Add(ctx, workspaceID, user.ID, role)
+	if err := s.repo.Add(ctx, workspaceID, user.ID, role); err != nil {
+		return models.WorkspaceMember{}, err
+	}
+
+	created, err := s.repo.GetMember(ctx, workspaceID, user.ID)
 	if err != nil {
 		return models.WorkspaceMember{}, err
 	}
 
-	return s.repo.GetMember(ctx, workspaceID, user.ID)
+	s.recordMemberActivity(
+		ctx,
+		actorID,
+		workspaceID,
+		"member_added",
+		created.Name,
+	)
+
+	return created, nil
 }
 
 func (s *WorkspaceMemberService) UpdateRole(
@@ -128,7 +146,25 @@ func (s *WorkspaceMemberService) UpdateRole(
 		return models.WorkspaceMember{}, ErrMemberForbidden
 	}
 
-	return s.repo.UpdateRole(ctx, workspaceID, targetUserID, role)
+	updated, err := s.repo.UpdateRole(
+		ctx,
+		workspaceID,
+		targetUserID,
+		role,
+	)
+	if err != nil {
+		return models.WorkspaceMember{}, err
+	}
+
+	s.recordMemberActivity(
+		ctx,
+		actorID,
+		workspaceID,
+		"member_role_updated",
+		updated.Name,
+	)
+
+	return updated, nil
 }
 
 func (s *WorkspaceMemberService) Remove(
@@ -167,5 +203,39 @@ func (s *WorkspaceMemberService) Remove(
 		return ErrMemberForbidden
 	}
 
-	return s.repo.Remove(ctx, workspaceID, targetUserID)
+	if err := s.repo.Remove(ctx, workspaceID, targetUserID); err != nil {
+		return err
+	}
+
+	s.recordMemberActivity(
+		ctx,
+		actorID,
+		workspaceID,
+		"member_removed",
+		target.Name,
+	)
+
+	return nil
+}
+
+// recordMemberActivity records activity on a best-effort basis.
+func (s *WorkspaceMemberService) recordMemberActivity(
+	ctx context.Context,
+	actorID string,
+	workspaceID string,
+	action string,
+	target string,
+) {
+	actorIDValue := actorID
+
+	err := s.activityService.Record(ctx, repositories.CreateActivityInput{
+		WorkspaceID: workspaceID,
+		UserID:      &actorIDValue,
+		Action:      action,
+		Target:      target,
+	})
+
+	if err != nil {
+		log.Printf("failed to record member activity (%s): %v", action, err)
+	}
 }

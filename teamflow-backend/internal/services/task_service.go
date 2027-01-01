@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"log"
 	"strings"
 	"time"
 
@@ -16,11 +17,18 @@ var (
 )
 
 type TaskService struct {
-	repo *repositories.TaskRepository
+	repo            *repositories.TaskRepository
+	activityService *ActivityService
 }
 
-func NewTaskService(repo *repositories.TaskRepository) *TaskService {
-	return &TaskService{repo: repo}
+func NewTaskService(
+	repo *repositories.TaskRepository,
+	activityService *ActivityService,
+) *TaskService {
+	return &TaskService{
+		repo:            repo,
+		activityService: activityService,
+	}
 }
 
 type TaskInput struct {
@@ -99,7 +107,22 @@ func (s *TaskService) Create(
 		return models.Task{}, err
 	}
 
-	return s.repo.Create(ctx, userID, workspaceID, task)
+	created, err := s.repo.Create(ctx, userID, workspaceID, task)
+	if err != nil {
+		return models.Task{}, err
+	}
+
+	s.recordTaskActivity(
+		ctx,
+		userID,
+		workspaceID,
+		"task_created",
+		created.Title,
+		created.ProjectID,
+		&created.ID,
+	)
+
+	return created, nil
 }
 
 func (s *TaskService) Update(
@@ -118,7 +141,61 @@ func (s *TaskService) Update(
 		return models.Task{}, err
 	}
 
-	return s.repo.Update(ctx, userID, workspaceID, taskID, task)
+	// Retrieve the previous state so we can detect meaningful changes.
+	previous, err := s.repo.Get(ctx, userID, workspaceID, taskID)
+	if err != nil {
+		return models.Task{}, err
+	}
+
+	updated, err := s.repo.Update(
+		ctx,
+		userID,
+		workspaceID,
+		taskID,
+		task,
+	)
+	if err != nil {
+		return models.Task{}, err
+	}
+
+	s.recordTaskActivity(
+		ctx,
+		userID,
+		workspaceID,
+		"task_updated",
+		updated.Title,
+		updated.ProjectID,
+		&updated.ID,
+	)
+
+	// Record completion only when the status changes to completed.
+	if previous.Status != "completed" && updated.Status == "completed" {
+		s.recordTaskActivity(
+			ctx,
+			userID,
+			workspaceID,
+			"task_completed",
+			updated.Title,
+			updated.ProjectID,
+			&updated.ID,
+		)
+	}
+
+	// Record assignment when a new assignee is assigned.
+	if updated.AssigneeID != nil &&
+		!sameOptionalString(previous.AssigneeID, updated.AssigneeID) {
+		s.recordTaskActivity(
+			ctx,
+			userID,
+			workspaceID,
+			"task_assigned",
+			updated.Title,
+			updated.ProjectID,
+			&updated.ID,
+		)
+	}
+
+	return updated, nil
 }
 
 func (s *TaskService) Delete(
@@ -148,7 +225,60 @@ func (s *TaskService) Delete(
 		return ErrTaskForbidden
 	}
 
-	return s.repo.Delete(ctx, userID, workspaceID, taskID)
+	if err := s.repo.Delete(ctx, userID, workspaceID, taskID); err != nil {
+		return err
+	}
+
+	s.recordTaskActivity(
+		ctx,
+		userID,
+		workspaceID,
+		"task_deleted",
+		task.Title,
+		task.ProjectID,
+		&task.ID,
+	)
+
+	return nil
+}
+
+// recordTaskActivity records activity on a best-effort basis.
+// An activity failure must not undo or fail a successful task operation.
+func (s *TaskService) recordTaskActivity(
+	ctx context.Context,
+	userID string,
+	workspaceID string,
+	action string,
+	target string,
+	projectID *string,
+	taskID *string,
+) {
+	userIDValue := userID
+
+	err := s.activityService.Record(ctx, repositories.CreateActivityInput{
+		WorkspaceID: workspaceID,
+		UserID:      &userIDValue,
+		Action:      action,
+		Target:      target,
+		ProjectID:   projectID,
+		TaskID:      taskID,
+	})
+
+	if err != nil {
+		log.Printf("failed to record task activity (%s): %v", action, err)
+	}
+}
+
+func sameOptionalString(a, b *string) bool {
+	if a == nil && b == nil {
+		return true
+	}
+
+	if a == nil || b == nil {
+		return false
+	}
+
+	return *a == *b
 }
 
 func validateTaskInput(input TaskInput) (models.Task, error) {

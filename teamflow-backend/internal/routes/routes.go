@@ -15,19 +15,35 @@ func Register(router *gin.Engine, db *pgxpool.Pool, cfg config.Config) {
 	router.Use(middleware.CORS(cfg.FrontendOrigin))
 
 	healthHandler := handlers.NewHealthHandler(db)
+
 	authRepo := repositories.NewAuthRepository(db)
-	tokenService := services.NewTokenService(cfg.JWTSecret, cfg.AccessTokenTTL, cfg.RefreshTokenTTL)
+	tokenService := services.NewTokenService(
+		cfg.JWTSecret,
+		cfg.AccessTokenTTL,
+		cfg.RefreshTokenTTL,
+	)
 	authService := services.NewAuthService(authRepo, tokenService)
 	authHandler := handlers.NewAuthHandler(authService, cfg)
 	workspaceHandler := handlers.NewWorkspaceHandler(authService)
+
+	// Activity dependencies first
+	activityRepo := repositories.NewActivityRepository(db)
+	activityService := services.NewActivityService(activityRepo)
+	activityHandler := handlers.NewActivityHandler(activityService)
+
+	// Project dependencies
 	projectRepo := repositories.NewProjectRepository(db)
-	projectService := services.NewProjectService(projectRepo)
+	projectService := services.NewProjectService(projectRepo, activityService)
 	projectHandler := handlers.NewProjectHandler(projectService)
+
+	// Task dependencies
 	taskRepo := repositories.NewTaskRepository(db)
-	taskService := services.NewTaskService(taskRepo)
+	taskService := services.NewTaskService(taskRepo, activityService)
 	taskHandler := handlers.NewTaskHandler(taskService)
+
+	// Member dependencies
 	memberRepo := repositories.NewWorkspaceMemberRepository(db)
-	memberService := services.NewWorkspaceMemberService(memberRepo)
+	memberService := services.NewWorkspaceMemberService(memberRepo, activityService)
 	memberHandler := handlers.NewWorkspaceMemberHandler(memberService)
 
 	api := router.Group("/api/v1")
@@ -67,5 +83,8 @@ func Register(router *gin.Engine, db *pgxpool.Pool, cfg config.Config) {
 	members.POST("", memberHandler.Add)
 	members.PATCH("/:userID", memberHandler.UpdateRole)
 	members.DELETE("/:userID", memberHandler.Remove)
+
+	activities := workspaces.Group("/:workspaceID/activities")
+	activities.GET("", activityHandler.List)
 
 }

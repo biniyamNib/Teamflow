@@ -4,7 +4,6 @@ import { getDashboardStats } from "../utils/dashboard-stats";
 
 const DashboardStats = () => {
     const dashboardStats = getDashboardStats(projects, tasks);
-    console.log(getDashboardStats([], []));
   return (
     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
       <div className="rounded-xl border border-gray-200 bg-white p-5">

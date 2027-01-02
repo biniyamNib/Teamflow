@@ -1,6 +1,12 @@
+'use client'
+
+import useWorkspaceStore from "@/features/workspace/store/workspace-store";
 import { Search, Bell, ChevronDown } from "lucide-react";
 
 const Navbar = () => {
+  const setActiveWorkspace = useWorkspaceStore(
+    (state) => state.setActiveWorkspace,
+  );
   return (
     <header className="sticky w-full top-0 z-10 flex flex-row h-20 shrink-0 items-center justify-between overflow-hidden border-b border-gray-200 bg-white px-8">
       {/* Page information */}
@@ -17,11 +23,11 @@ const Navbar = () => {
             className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
           />
 
-            <input
-              type="text"
-              placeholder="Search anything..."
-              className="h-10 w-full rounded-lg border border-gray-200 bg-gray-50 pl-10 pr-4 text-sm text-gray-700 outline-none transition-colors placeholder:text-gray-400 focus:border-indigo-400 focus:bg-white"
-            />
+          <input
+            type="text"
+            placeholder="Search anything..."
+            className="h-10 w-full rounded-lg border border-gray-200 bg-gray-50 pl-10 pr-4 text-sm text-gray-700 outline-none transition-colors placeholder:text-gray-400 focus:border-indigo-400 focus:bg-white"
+          />
         </div>
 
         {/* Notifications */}

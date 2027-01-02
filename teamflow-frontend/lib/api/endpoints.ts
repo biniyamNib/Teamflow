@@ -19,7 +19,11 @@ export const API_ENDPOINTS = {
       `/workspaces/${encodeURIComponent(workspaceId)}`,
     delete: (workspaceId: string) =>
       `/workspaces/${encodeURIComponent(workspaceId)}`,
-    activities: (workspaceId: string) => 
-      `/workspace/${encodeURIComponent(workspaceId)}/activities`
+    // activities: (workspaceId: string) => 
+    //   `/workspace/${encodeURIComponent(workspaceId)}/activities`
   },
+  activities: {
+    list: (workspaceId: string) => 
+      `/workspaces/${encodeURIComponent(workspaceId)}/activities`
+  }
 } as const;
